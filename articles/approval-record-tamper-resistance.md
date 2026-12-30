@@ -12,7 +12,7 @@ published: false
 
 突然ですが、送金の承認、権限の付与、契約の締結のような重要な操作では、後から「誰が何を承認したか」を説明できる必要があります。そのために使われるのが監査ログです。しかし、サーバ自体が攻撃者に侵害された場合、その記録は信じて良いのでしょうか？
 
-これを今考えたい理由は、サーバの侵害という脅威が、攻撃者の AI 活用によって、さらに現実的になりつつあるためです。実際に、Anthropic は 2025 年 11 月に、約 30 の組織を狙った攻撃の 80〜90% を AI が実行し、少数では侵入に成功したと[報告](https://www.anthropic.com/news/disrupting-AI-espionage)しています。侵害を防ぐ対策はもちろん必要ですが、侵害された後に何を信じられるかも、考えておく価値があると考えています。
+これを今考えたい理由は、サーバの侵害という脅威が、攻撃者の AI 活用によって、さらに現実的になりつつあるためです。一例として、Anthropic は 2025 年 11 月に、約 30 の組織を狙った攻撃の 80〜90% を AI が実行し、少数では侵入に成功したと[報告](https://www.anthropic.com/news/disrupting-AI-espionage)しています（割合は同社自身の評価です）。侵害を防ぐ対策はもちろん必要ですが、侵害された後に何を信じられるかも、考えておく価値があると考えています。
 
 そこで、本記事では、「サーバが完全に侵害されても、誰が何を承認したかを偽れない記録は作れるか」という問いを、順に考察していきます。もっとも単純な案から始めて、それが破られるケースを考え、それに対する対策を 1 つずつ足していきます。ただし、すべての対策がいつも必要なわけではありません。対策を足すほど、利用者の手間や運用のコストも増えます。守りたいものとコストに合わせて、どこで止めるかを選べるように、5.7 節で整理します。
 
@@ -29,7 +29,7 @@ published: false
 
 ## 0. 解決したい課題
 
-まずは、とある送金サービスを例に考えてみましょう。ある日、利用者の Alice が、Bob への 10 万円の送金を承認したとします。そして、後日 Alice が「そんな送金は承認していない」と申し出たとします。このとき、サービスは「確かに Alice が、この宛先とこの金額で承認した」と示せるでしょうか。逆に、本当に Alice が承認していないなら、そのことが分かるでしょうか。
+まずは、とある送金サービスを例に考えてみましょう。ある日、利用者の Alice が、Bob への 10 万円の送金を承認したとします。そして、後日 Alice が「そんな送金は承認していない」と申し出たとします。このとき、サービスは「確かに Alice が、この宛先とこの金額で承認した」と示せるでしょうか。逆に、本当に Alice が承認していないなら、そのことが分かるでしょうか[^non-repudiation]。
 
 以降、単に「サーバ」と書くときは、この送金サービスのサーバを指します。承認の画面を配信し、監査ログを書くサーバです。本記事では、次の 2 つを前提にします。
 
@@ -240,7 +240,7 @@ sequenceDiagram
 
 ### 3.2 パスキーの公開鍵と身元確認を紐づける
 
-パスキーで代用するためには、パスキーの登録時に、パスキーの公開鍵と身元確認を紐づければ良いでしょう。具体的には、身元確認で署名するデータに、パスキーの公開鍵のハッシュを含めます。以降、このハッシュを `h` と書きます。これにより、毎回身元確認をしなくても、本人のものだと確かめられるパスキーで署名を残せるようになると考えています。
+パスキーで代用するためには、パスキーの登録時に、パスキーの公開鍵と身元確認を紐づければ良いでしょう。具体的には、身元確認で署名するデータに、パスキーの公開鍵のハッシュを含めます。以降、このハッシュを `h` と書きます。これにより、毎回身元確認をしなくても、本人のものだと確かめられるパスキーで署名を残せるようになると考えています。認証器をアカウントに関連付けること自体は、authenticator binding と呼ばれる一般的な手続きです[^authenticator-binding]。ここでは、その関連付けを、サーバの外から検証できる形で残します。
 
 署名するデータには、`h` のほかに、目的（ここでは「パスキーの登録」）、サービスとアカウントの識別子、身元確認ごとの乱数と日時も入れます。たとえば次のような形です。
 
@@ -815,6 +815,8 @@ RTS は、実現の技術を定めていません[^qa5366]。そのため、実�
 - [Drimer, Murdoch, Anderson, Optimised to Fail: Card Readers for Online Banking（2009 年）](https://www.cl.cam.ac.uk/~sjm217/papers/fc09optimised.pdf)
 - [EUDI Wallet TS12: Electronic Payments SCA Implementation with Wallet（v1.0.1、2026 年 1 月 30 日）](https://github.com/eu-digital-identity-wallet/eudi-doc-standards-and-technical-specifications/blob/main/docs/technical-specifications/ts12-electronic-payments-SCA-implementation-with-wallet.md)
 
+[^non-repudiation]: 本記事が扱う性質は、否認防止（non-repudiation）と呼ばれます。[NIST の用語集](https://csrc.nist.gov/glossary/term/non_repudiation)は、FIPS 186-5 の定義として、データの完全性と出どころを、秘密鍵を持つ特定の主体に由来するものとして、第三者が検証できるようにするサービスだと説明しています。本記事の「誰が」「何を」「記録の有無と時刻」は、これを、サーバを信頼できない場合について分けたものです。パスキー、ウォレット、SPC、Certificate Transparency は、それぞれを実現する手段の例です。なお、WebAuthn は利用者の認証を目的とする仕様で（Abstract）、単一の取引の承認も用途に挙げていますが（1.2.3 節）、2.4 節で述べるように、認証器は署名の対象の内容を表示しません。また、日本の[電子署名法](https://laws.e-gov.go.jp/law/412AC0000000102)の第 3 条は、本人による電子署名がある電磁的記録を、真正に成立したものと推定します。ただし、対象は「本人だけが行うことができることとなるもの」に限られます。パスキーによる署名が同法の電子署名にあたるかどうかは、本記事では扱いません。
+[^authenticator-binding]: [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) の 4.1 節「Authenticator Binding」は、“Authenticator binding refers to establishing an association between a specific authenticator and a subscriber account”（訳: authenticator binding とは、特定の認証器と利用者のアカウントとの間に関連付けを確立することを指す）と説明しています。
 [^identity-proofing]: 用語は、デジタル庁の[本人確認ガイドライン（DS-511、2025 年 9 月）](https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/12cb1a6c/20250930_resources_standard_guideline_identityverification_01.pdf)に合わせました。同ガイドラインは、「本人確認」を、身元確認（Identity Proofing）、当人認証（Authentication）、フェデレーションの 3 つに分けています。本記事のパスキーによる署名は、当人認証にあたります。
 [^arf-log]: EU の [Architecture and Reference Framework](https://eudi.dev/latest/annexes/annex-2/annex-2.02-high-level-requirements-by-topic/) の Annex 2.02 にある Topic 19（DASH_02 など）を参照してください。
 [^authenticate-synced]: [Corbado の記事](https://www.corbado.com/blog/synced-passkey-attacks-threat-models)（2026 年 10 月 29 日公開、12 月 17 日更新）によります。攻撃の報告は Palo Alto Networks、回復の経路の対策は Genuine Parts Company の登壇者によるものです。筆者は、発表の資料そのものは確認していません。
@@ -830,7 +832,7 @@ RTS は、実現の技術を定めていません[^qa5366]。そのため、実�
 [^webauthn-bs]: [Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/) の 4 章「Terminology」にある Backup Eligibility の定義と、6.1.3 節「Credential Backup State」を参照してください。
 [^oid4vp-td]: [OpenID for Verifiable Presentations 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html) の 5.1 節（`transaction_data` パラメータの定義）、8.4 節「Transaction Data」、付録 B.3.3.1「A Profile of Transaction Data in SD-JWT VC」を参照してください。ウォレットは、知らない型の transaction data を含むリクエストを拒否しなければなりません。
 [^oid4vp-aud]: [OpenID for Verifiable Presentations 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html) の 14.1.2 節は、提示に付ける所持の証明を、要求した Verifier の Client Identifier に結びつけることを求めています。SD-JWT VC では、Key Binding JWT の `aud` がこれにあたります（付録 B.3.6）。Digital Credentials API を経由する場合は、`origin:` を付けたオリジンが入ります。この場合、要求したのがサーバの Web ページなら、`aud` はサーバのオリジンになるので、見分ける手がかりにはなりません。
-[^wallet-key]: ウォレットの秘密鍵は、アプリの中ではなく、端末の安全な領域や外部の装置に保管されます。EU の [Architecture and Reference Framework](https://eudi.dev/latest/main/04-high-level-architecture/) の 4.3.2 節は、保管する装置の例として、端末に組み込まれた Secure Element、スマートカード、ネットワーク越しに使う HSM を挙げています。
+[^wallet-key]: ここでいう秘密鍵は、証明を発行した発行者の鍵ではなく、利用者の側にあって、提示のたびに署名に使う鍵です。この秘密鍵は、アプリの中ではなく、端末の安全な領域や外部の装置に保管されます。EU の [Architecture and Reference Framework](https://eudi.dev/latest/main/04-high-level-architecture/) の 4.3.2 節は、保管する装置の例として、端末に組み込まれた Secure Element、スマートカード、ネットワーク越しに使う HSM を挙げています。
 [^verify-cert]: ただし、署名の検証とは別に、身分証の証明書が失効していないかを確かめる手段は、方式によって限られます。たとえば JPKI では、署名用の電子証明書の失効の情報を求められるのは、行政機関や裁判所、国の認定を受けた事業者など、[法律](https://laws.e-gov.go.jp/law/414AC0000000153)の第 17 条が定める者に限られます。監査人が後から検証するなら、認定を受けた事業者に登録の時点で有効性を確かめてもらい、その結果を事業者の署名つきで残しておく、といった工夫が要ります。また、証拠には氏名や住所などの個人情報が含まれうるので、渡す範囲にも注意が必要です。
 [^dc-api]: [Digital Credentials](https://www.w3.org/TR/digital-credentials/) は、執筆時点で W3C の Working Draft です。ブラウザと OS の対応状況は [Ecosystem Support](https://digitalcredentials.dev/ecosystem-support) を参照してください。Safari が受け付けるのは ISO 18013-7 Annex C の要求だけで、OpenID4VP の `transaction_data` は使えません。
 [^ct]: [RFC 9162](https://www.rfc-editor.org/rfc/rfc9162.html) の 8.2 節「Monitor」、8.3 節「Auditing」、11.3 節「Misbehaving Logs」を参照してください。RFC 9162 は CT の 2.0 版で、Experimental の RFC です。執筆時点で Chrome と Apple が認めているログは、1.0 版（[RFC 6962](https://www.rfc-editor.org/rfc/rfc6962.html)）か、その Merkle tree と署名の形式を引き継ぐ [static-ct-api](https://c2sp.org/static-ct-api) にもとづいています。本文で引用した Monitor と Auditing の考え方は、どちらにも共通します。
