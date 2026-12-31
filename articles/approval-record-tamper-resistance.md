@@ -3,7 +3,7 @@ title: "サーバが侵害されても「誰が何を承認したか」を偽れ
 emoji: "🔏"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [passkey, webauthn, security, openid4vp, psd2]
-published: false
+published: true
 ---
 
 ## はじめに
